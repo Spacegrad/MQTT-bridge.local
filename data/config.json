@@ -1,0 +1,32 @@
+{
+  "wifi_ssid": "",
+  "wifi_password": "",
+  "mqtt_local_port": 1883,
+  "mqtt_local_user": "",
+  "mqtt_local_pass": "",
+  "mqtt_remote_host": "",
+  "mqtt_remote_port": 19112,
+  "mqtt_remote_user": "",
+  "mqtt_remote_pass": "",
+  "gsm_apn": "internet",
+  "gsm_user": "",
+  "gsm_pass": "",
+  "sim_pin": "",
+  "device_name": "ESP32-Bridge",
+  "heartbeat_interval": 60,
+  "sensor_interval": 180,
+  "log_level": "INFO",
+  "topics": {
+    "local": {
+      "temperature": "iai/esp/temperature",
+      "humidity": "iai/esp/humidity",
+      "pressure": "iai/esp/pressure",
+      "time": "iai_esp/current_time",
+      "status": "bridge/status"
+    },
+    "remote": {
+      "prefix": "remote_IAI/",
+      "commands": "remote/#"
+    }
+  }
+}

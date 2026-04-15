@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>ESP32 Bridge - MQTT Filters</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            margin: 20px; 
+            background: #f0f0f0; 
+        }
+        .container { 
+            max-width: 900px; 
+            margin: auto; 
+            background: white; 
+            padding: 20px; 
+            border-radius: 8px; 
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        h2 { 
+            color: #333; 
+            border-bottom: 2px solid #4CAF50; 
+            padding-bottom: 10px; 
+            margin-top: 0;
+        }
+        h3 { 
+            color: #555; 
+            margin: 20px 0 10px 0;
+            font-size: 18px;
+        }
+        .section { 
+            background: #f9f9f9; 
+            padding: 15px; 
+            margin: 20px 0; 
+            border-radius: 8px; 
+            border-left: 4px solid #4CAF50;
+        }
+        .rule-list {
+            min-height: 100px;
+            margin: 15px 0;
+        }
+        .rule-item { 
+            background: white; 
+            padding: 12px 15px; 
+            margin: 8px 0; 
+            border-radius: 6px; 
+            border-left: 3px solid #4CAF50;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            transition: all 0.2s;
+        }
+        .rule-item:hover {
+            box-shadow: 0 2px 5px rgba(0,0,0,0.15);
+        }
+        .rule-text { 
+            font-family: 'Courier New', monospace; 
+            font-size: 13px; 
+            flex: 1;
+            word-break: break-all;
+        }
+        .rule-actions {
+            margin-left: 15px;
+            flex-shrink: 0;
+        }
+        .rule-actions button {
+            padding: 5px 12px;
+            margin-left: 8px;
+            font-size: 12px;
+        }
+        .add-rule-area {
+            margin: 15px 0;
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        select, input[type="text"], textarea { 
+            padding: 10px; 
+            border: 1px solid #ddd; 
+            border-radius: 4px; 
+            font-size: 14px;
+        }
+        select {
+            background: white;
+            cursor: pointer;
+        }
+        input[type="text"] {
+            flex: 1;
+            min-width: 250px;
+        }
+        textarea { 
+            width: 100%; 
+            height: 80px; 
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+            resize: vertical;
+        }
+        button { 
+            background: #4CAF50; 
+            color: white; 
+            padding: 8px 16px; 
+            border: none; 
+            border-radius: 4px; 
+            cursor: pointer; 
+            font-size: 14px;
+            transition: background 0.2s;
+        }
+        button:hover { 
+            background: #45a049; 
+        }
+        button.delete { 
+            background: #dc3545; 
+        }
+        button.delete:hover { 
+            background: #c82333; 
+        }
+        button.secondary {
+            background: #6c757d;
+        }
+        button.secondary:hover {
+            background: #5a6268;
+        }
+        .toggle-switch {
+            display: flex;
+            align-items: center;
+            margin: 15px 0;
+            padding: 10px;
+            background: #e9ecef;
+            border-radius: 6px;
+        }
+        .toggle-switch label {
+            margin-left: 10px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+        .toggle-switch input {
+            width: 40px;
+            height: 20px;
+            cursor: pointer;
+        }
+        .info { 
+            background: #e7f3ff; 
+            padding: 12px; 
+            border-radius: 6px; 
+            border-left: 4px solid #2196F3; 
+            margin: 15px 0;
+            font-size: 14px;
+        }
+        .info pre { 
+            font-family: 'Courier New', monospace; 
+            background: white; 
+            padding: 10px; 
+            border-radius: 4px;
+            margin: 10px 0 0 0;
+            font-size: 12px;
+            overflow-x: auto;
+        }
+        .status { 
+            margin: 10px 0; 
+            padding: 10px; 
+            border-radius: 4px; 
+            display: none; 
+        }
+        .success { 
+            background: #d4edda; 
+            color: #155724; 
+            border: 1px solid #c3e6cb;
+            display: block; 
+        }
+        .error { 
+            background: #f8d7da; 
+            color: #721c24; 
+            border: 1px solid #f5c6cb;
+            display: block; 
+        }
+        .button-group {
+            margin-top: 20px;
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+        }
+        hr {
+            margin: 20px 0;
+            border: none;
+            border-top: 1px solid #ddd;
+        }
+        .badge {
+            display: inline-block;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: bold;
+            margin-right: 8px;
+        }
+        .badge-allow {
+            background: #d4edda;
+            color: #155724;
+        }
+        .badge-deny {
+            background: #f8d7da;
+            color: #721c24;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>MQTT Filters Configuration</h2>
+        
+        <div id="status" class="status"></div>
+        
+        <div class="info">
+            <strong>📌 How filters work:</strong>
+            <ul style="margin: 8px 0 0 20px;">
+                <li>Rules are processed <strong>top to bottom</strong> (first match wins)</li>
+                <li><code>#</code> - matches any number of topic levels (wildcard)</li>
+                <li><code>+</code> - matches exactly one topic level</li>
+                <li>If no rule matches, message is <strong>DENIED</strong></li>
+            </ul>
+            <pre>
+Examples:
+allow tele/#           # All telemetry topics
+deny tele/+/debug      # Except debug messages
+allow stat/+/POWER     # Power status from any device
+deny #                 # Deny everything else</pre>
+        </div>
+        
+        <!-- Outgoing Filters Section -->
+        <div class="section">
+            <h3>📤 Outgoing Filters (Local → Remote)</h3>
+            <p style="color: #666; font-size: 13px; margin-top: -5px;">
+                Messages from local MQTT broker to remote broker
+            </p>
+            
+            <div class="toggle-switch">
+                <input type="checkbox" id="outgoingEnabled">
+                <label for="outgoingEnabled">Enable outgoing filters</label>
+                <span style="margin-left: auto; font-size: 12px; color: #666;">
+                    (saves mobile data)
+                </span>
+            </div>
+            
+            <div id="outgoingRulesList" class="rule-list">
+                <p style="color: #999; text-align: center;">Loading rules...</p>
+            </div>
+            
+            <div class="add-rule-area">
+                <select id="outgoingAction">
+                    <option value="allow">allow</option>
+                    <option value="deny">deny</option>
+                </select>
+                <input type="text" id="outgoingTopicPattern" placeholder="Topic pattern (e.g., tele/#, stat/+/POWER)" style="flex: 2;">
+                <button onclick="addOutgoingRule()">Add Rule</button>
+            </div>
+        </div>
+        
+        <!-- Incoming Filters Section -->
+        <div class="section">
+            <h3>📥 Incoming Filters (Remote → Local)</h3>
+            <p style="color: #666; font-size: 13px; margin-top: -5px;">
+                Messages from remote broker to local MQTT broker
+            </p>
+            
+            <div class="toggle-switch">
+                <input type="checkbox" id="incomingEnabled">
+                <label for="incomingEnabled">Enable incoming filters</label>
+            </div>
+            
+            <div id="incomingRulesList" class="rule-list">
+                <p style="color: #999; text-align: center;">Loading rules...</p>
+            </div>
+            
+            <div class="add-rule-area">
+                <select id="incomingAction">
+                    <option value="allow">allow</option>
+                    <option value="deny">deny</option>
+                </select>
+                <input type="text" id="incomingTopicPattern" placeholder="Topic pattern (e.g., commands/#, remote/tele/#)" style="flex: 2;">
+                <button onclick="addIncomingRule()">Add Rule</button>
+            </div>
+        </div>
+        
+        <div class="button-group">
+            <button onclick="window.location.href='/config.html'" class="secondary">Back to Config</button>
+            <button onclick="saveFilters()">💾 Save Filters</button>
+        </div>
+    </div>
+
+    <script>
+        let outgoingRules = [];
+        let incomingRules = [];
+        let outgoingEnabled = false;
+        let incomingEnabled = false;
+        
+        // Загрузка фильтров при открытии страницы
+        async function loadFilters() {
+            try {
+                const response = await fetch('/api/filters');
+                if (response.ok) {
+                    const data = await response.json();
+                    outgoingEnabled = data.outgoing_enabled || false;
+                    incomingEnabled = data.incoming_enabled || false;
+                    outgoingRules = data.outgoing_rules || [];
+                    incomingRules = data.incoming_rules || [];
+                    
+                    document.getElementById('outgoingEnabled').checked = outgoingEnabled;
+                    document.getElementById('incomingEnabled').checked = incomingEnabled;
+                    
+                    renderOutgoingRules();
+                    renderIncomingRules();
+                } else {
+                    showStatus('Failed to load filters', 'error');
+                }
+            } catch (error) {
+                console.error('Error loading filters:', error);
+                showStatus('Error loading filters: ' + error, 'error');
+            }
+        }
+        
+        // Отображение исходящих правил
+        function renderOutgoingRules() {
+            const container = document.getElementById('outgoingRulesList');
+            if (!outgoingRules.length) {
+                container.innerHTML = '<p style="color: #999; text-align: center;">No outgoing rules defined. All messages will be DENIED.</p>';
+                return;
+            }
+            
+            let html = '';
+            outgoingRules.forEach((rule, index) => {
+                const parts = rule.match(/^(allow|deny)\s+(.+)$/);
+                const action = parts ? parts[1] : 'unknown';
+                const pattern = parts ? parts[2] : rule;
+                const badgeClass = action === 'allow' ? 'badge-allow' : 'badge-deny';
+                html += `
+                    <div class="rule-item" data-index="${index}">
+                        <div class="rule-text">
+                            <span class="badge ${badgeClass}">${action}</span>
+                            <code style="font-family: monospace;">${escapeHtml(pattern)}</code>
+                        </div>
+                        <div class="rule-actions">
+                            <button onclick="editOutgoingRule(${index})" style="background: #ffc107; color: #333;">Edit</button>
+                            <button class="delete" onclick="deleteOutgoingRule(${index})">Delete</button>
+                        </div>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+        
+        // Отображение входящих правил
+        function renderIncomingRules() {
+            const container = document.getElementById('incomingRulesList');
+            if (!incomingRules.length) {
+                container.innerHTML = '<p style="color: #999; text-align: center;">No incoming rules defined. All messages will be DENIED.</p>';
+                return;
+            }
+            
+            let html = '';
+            incomingRules.forEach((rule, index) => {
+                const parts = rule.match(/^(allow|deny)\s+(.+)$/);
+                const action = parts ? parts[1] : 'unknown';
+                const pattern = parts ? parts[2] : rule;
+                const badgeClass = action === 'allow' ? 'badge-allow' : 'badge-deny';
+                html += `
+                    <div class="rule-item" data-index="${index}">
+                        <div class="rule-text">
+                            <span class="badge ${badgeClass}">${action}</span>
+                            <code style="font-family: monospace;">${escapeHtml(pattern)}</code>
+                        </div>
+                        <div class="rule-actions">
+                            <button onclick="editIncomingRule(${index})" style="background: #ffc107; color: #333;">Edit</button>
+                            <button class="delete" onclick="deleteIncomingRule(${index})">Delete</button>
+                        </div>
+                    </div>
+                `;
+            });
+            container.innerHTML = html;
+        }
+        
+        // Добавление исходящего правила
+        function addOutgoingRule() {
+            const action = document.getElementById('outgoingAction').value;
+            const pattern = document.getElementById('outgoingTopicPattern').value.trim();
+            
+            if (!pattern) {
+                showStatus('Please enter a topic pattern', 'error');
+                return;
+            }
+            
+            // Валидация pattern
+            if (!isValidPattern(pattern)) {
+                showStatus('Invalid pattern. Use # for wildcard or + for single level', 'error');
+                return;
+            }
+            
+            outgoingRules.push(`${action} ${pattern}`);
+            document.getElementById('outgoingTopicPattern').value = '';
+            renderOutgoingRules();
+            showStatus('Rule added. Click "Save Filters" to apply.', 'success');
+        }
+        
+        // Добавление входящего правила
+        function addIncomingRule() {
+            const action = document.getElementById('incomingAction').value;
+            const pattern = document.getElementById('incomingTopicPattern').value.trim();
+            
+            if (!pattern) {
+                showStatus('Please enter a topic pattern', 'error');
+                return;
+            }
+            
+            if (!isValidPattern(pattern)) {
+                showStatus('Invalid pattern. Use # for wildcard or + for single level', 'error');
+                return;
+            }
+            
+            incomingRules.push(`${action} ${pattern}`);
+            document.getElementById('incomingTopicPattern').value = '';
+            renderIncomingRules();
+            showStatus('Rule added. Click "Save Filters" to apply.', 'success');
+        }
+        
+        // Редактирование исходящего правила
+        function editOutgoingRule(index) {
+            const rule = outgoingRules[index];
+            const parts = rule.match(/^(allow|deny)\s+(.+)$/);
+            if (!parts) return;
+            
+            const newAction = prompt('Action (allow/deny):', parts[1]);
+            if (!newAction || (newAction !== 'allow' && newAction !== 'deny')) return;
+            
+            const newPattern = prompt('Topic pattern:', parts[2]);
+            if (newPattern === null) return;
+            
+            if (!isValidPattern(newPattern)) {
+                showStatus('Invalid pattern', 'error');
+                return;
+            }
+            
+            outgoingRules[index] = `${newAction} ${newPattern}`;
+            renderOutgoingRules();
+            showStatus('Rule updated. Click "Save Filters" to apply.', 'success');
+        }
+        
+        // Редактирование входящего правила
+        function editIncomingRule(index) {
+            const rule = incomingRules[index];
+            const parts = rule.match(/^(allow|deny)\s+(.+)$/);
+            if (!parts) return;
+            
+            const newAction = prompt('Action (allow/deny):', parts[1]);
+            if (!newAction || (newAction !== 'allow' && newAction !== 'deny')) return;
+            
+            const newPattern = prompt('Topic pattern:', parts[2]);
+            if (newPattern === null) return;
+            
+            if (!isValidPattern(newPattern)) {
+                showStatus('Invalid pattern', 'error');
+                return;
+            }
+            
+            incomingRules[index] = `${newAction} ${newPattern}`;
+            renderIncomingRules();
+            showStatus('Rule updated. Click "Save Filters" to apply.', 'success');
+        }
+        
+        // Удаление исходящего правила
+        function deleteOutgoingRule(index) {
+            if (confirm('Delete this rule?')) {
+                outgoingRules.splice(index, 1);
+                renderOutgoingRules();
+                showStatus('Rule deleted. Click "Save Filters" to apply.', 'success');
+            }
+        }
+        
+        // Удаление входящего правила
+        function deleteIncomingRule(index) {
+            if (confirm('Delete this rule?')) {
+                incomingRules.splice(index, 1);
+                renderIncomingRules();
+                showStatus('Rule deleted. Click "Save Filters" to apply.', 'success');
+            }
+        }
+        
+        // Валидация паттерна топика
+        function isValidPattern(pattern) {
+            if (!pattern || pattern.length === 0) return false;
+            // Разрешаем буквы, цифры, /, #, +, _, -
+            const validPattern = /^[a-zA-Z0-9\/\#\+\_\-]+$/;
+            if (!validPattern.test(pattern)) return false;
+            // # может быть только в конце
+            if (pattern.indexOf('#') !== -1 && pattern.indexOf('#') !== pattern.length - 1) return false;
+            if (pattern.indexOf('#') !== -1 && pattern.lastIndexOf('#') !== pattern.indexOf('#')) return false;
+            return true;
+        }
+        
+        // Сохранение фильтров
+        async function saveFilters() {
+            const data = {
+                outgoing_enabled: document.getElementById('outgoingEnabled').checked,
+                incoming_enabled: document.getElementById('incomingEnabled').checked,
+                outgoing_rules: outgoingRules,
+                incoming_rules: incomingRules
+            };
+            
+            try {
+                const response = await fetch('/api/filters', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                
+                if (response.ok) {
+                    showStatus('Filters saved successfully!', 'success');
+                    // Обновляем локальные переменные
+                    outgoingEnabled = data.outgoing_enabled;
+                    incomingEnabled = data.incoming_enabled;
+                } else {
+                    const error = await response.text();
+                    showStatus('Error saving filters: ' + error, 'error');
+                }
+            } catch (error) {
+                console.error('Error saving filters:', error);
+                showStatus('Error saving filters: ' + error, 'error');
+            }
+        }
+        
+        // Отображение статуса
+        function showStatus(message, type) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.className = 'status ' + type;
+            statusDiv.innerHTML = message;
+            statusDiv.style.display = 'block';
+            setTimeout(() => {
+                statusDiv.style.display = 'none';
+            }, 3000);
+        }
+        
+        // Экранирование HTML
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        // Загрузка при открытии страницы
+        loadFilters();
+    </script>
+</body>
+</html>

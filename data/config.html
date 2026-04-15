@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>ESP32 Bridge Config</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        body { font-family: Arial; margin: 20px; background: #f0f0f0; }
+        .container { max-width: 600px; margin: auto; background: white; padding: 20px; border-radius: 8px; }
+        h2 { color: #333; border-bottom: 2px solid #4CAF50; padding-bottom: 10px; }
+        label { display: block; margin: 15px 0 5px; font-weight: bold; }
+        input[type="text"], input[type="password"], input[type="number"] { 
+            width: 100%; padding: 10px; border: 1px solid #ddd; border-radius: 4px; box-sizing: border-box; 
+        }
+        .section { background: #f9f9f9; padding: 15px; margin: 20px 0; border-radius: 4px; }
+        button { 
+            background: #4CAF50; color: white; padding: 12px 20px; border: none; 
+            border-radius: 4px; cursor: pointer; font-size: 16px; margin-right: 10px;
+        }
+        button:hover { background: #45a049; }
+        .status { margin: 10px 0; padding: 10px; border-radius: 4px; display: none; }
+        .success { background: #d4edda; color: #155724; display: block; }
+        .error { background: #f8d7da; color: #721c24; display: block; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 10px; text-align: left; border-bottom: 1px solid #ddd; }
+        tr:hover { background: #f5f5f5; }
+        .delete-btn { color: red; cursor: pointer; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>ESP32 MQTT Bridge Configuration</h2>
+        
+        <div id="status" class="status"></div>
+        
+        <form id="configForm">
+            <div class="section">
+                <h3>WiFi Settings</h3>
+                <label>SSID:</label>
+                <input type="text" id="wifi_ssid" name="wifi_ssid" required>
+                
+                <label>Password:</label>
+                <input type="password" id="wifi_password" name="wifi_password">
+                
+                <p style="color: #666; font-size: 0.9em;">If no password is specified, an open network will be used.</p>
+            </div>
+            
+            <div class="section">
+                <h3>Local MQTT Broker</h3>
+                <label>Port:</label>
+                <input type="number" id="mqtt_local_port" name="mqtt_local_port" value="1883">
+                
+                <label>Username (optional):</label>
+                <input type="text" id="mqtt_local_user" name="mqtt_local_user">
+                
+                <label>Password (optional):</label>
+                <input type="password" id="mqtt_local_pass" name="mqtt_local_pass">
+            </div>
+            
+            <div class="section">
+                <h3>Remote MQTT Broker</h3>
+                <label>Host:</label>
+                <input type="text" id="mqtt_remote_host" name="mqtt_remote_host">
+                
+                <label>Port:</label>
+                <input type="number" id="mqtt_remote_port" name="mqtt_remote_port" value="1883">
+                
+                <label>Username:</label>
+                <input type="text" id="mqtt_remote_user" name="mqtt_remote_user">
+                
+                <label>Password:</label>
+                <input type="password" id="mqtt_remote_pass" name="mqtt_remote_pass">
+            </div>
+            
+            <div class="section">
+                <h3>GSM Settings</h3>
+                <label>APN:</label>
+                <input type="text" id="gsm_apn" name="gsm_apn">
+                
+                <label>User:</label>
+                <input type="text" id="gsm_user" name="gsm_user">
+                
+                <label>Password:</label>
+                <input type="password" id="gsm_pass" name="gsm_pass">
+                
+                <label>SIM PIN:</label>
+                <input type="password" id="sim_pin" name="sim_pin">
+            </div>
+            
+            <div class="section">
+                <h3>System Settings</h3>
+                <label>Device Name:</label>
+                <input type="text" id="device_name" name="device_name" value="ESP32-Bridge">
+                
+                <label>Heartbeat Interval (seconds):</label>
+                <input type="number" id="heartbeat_interval" name="heartbeat_interval" value="60">
+                
+                <label>Sensor Interval (seconds):</label>
+                <input type="number" id="sensor_interval" name="sensor_interval" value="180">
+            </div>
+            
+            <button type="submit">Save & Restart</button>
+            <button type="button" onclick="loadRulesPage()">Manage Rules</button>
+	    <button type="button" onclick="window.location.href='/topics.html'" style="margin-top: 20px;">Manage to topics</button>
+        </form>
+    </div>
+
+    <script>
+        // Загрузка текущей конфигурации
+        fetch('/api/config')
+            .then(response => response.json())
+            .then(config => {
+                document.getElementById('wifi_ssid').value = config.wifi_ssid || '';
+                document.getElementById('wifi_password').value = ''; // Всегда пустой
+                document.getElementById('wifi_password').placeholder = 'Leave empty to keep current)';
+                document.getElementById('mqtt_local_port').value = config.mqtt_local_port || 1883;
+                document.getElementById('mqtt_local_user').value = config.mqtt_local_user || '';
+                document.getElementById('mqtt_local_pass').value = '';
+                document.getElementById('mqtt_remote_host').value = config.mqtt_remote_host || '';
+                document.getElementById('mqtt_remote_port').value = config.mqtt_remote_port || 1883;
+                document.getElementById('mqtt_remote_user').value = config.mqtt_remote_user || '';
+                document.getElementById('mqtt_remote_pass').value = '';
+                document.getElementById('mqtt_remote_pass').placeholder = 'Enter password (leave empty to keep current)';
+                document.getElementById('gsm_apn').value = config.gsm_apn || '';
+                document.getElementById('gsm_user').value = config.gsm_user || '';
+                document.getElementById('gsm_pass').value = '';
+                document.getElementById('sim_pin').value = '';
+                document.getElementById('device_name').value = config.device_name || 'ESP32-Bridge';
+                document.getElementById('heartbeat_interval').value = config.heartbeat_interval || 60;
+                document.getElementById('sensor_interval').value = config.sensor_interval || 180;
+            });
+        
+        // Сохранение конфигурации
+        document.getElementById('configForm').onsubmit = function(e) {
+            e.preventDefault();
+            
+            const config = {
+                //wifi_ssid: document.getElementById('wifi_ssid').value,
+                wifi_ssid: document.getElementById('wifi_ssid').value,
+                // Если поле пароля не пустое - отправляем, иначе не включаем
+                ...(document.getElementById('wifi_password').value && {
+                    wifi_password: document.getElementById('wifi_password').value
+                }),
+                //wifi_password: document.getElementById('wifi_password').value,
+                mqtt_local_port: parseInt(document.getElementById('mqtt_local_port').value),
+                mqtt_local_user: document.getElementById('mqtt_local_user').value,
+                mqtt_local_pass: document.getElementById('mqtt_local_pass').value,
+                mqtt_remote_host: document.getElementById('mqtt_remote_host').value,
+                mqtt_remote_port: parseInt(document.getElementById('mqtt_remote_port').value),
+                mqtt_remote_user: document.getElementById('mqtt_remote_user').value,
+                mqtt_remote_pass: document.getElementById('mqtt_remote_pass').value,
+                gsm_apn: document.getElementById('gsm_apn').value,
+                gsm_user: document.getElementById('gsm_user').value,
+                gsm_pass: document.getElementById('gsm_pass').value,
+                sim_pin: document.getElementById('sim_pin').value,
+                device_name: document.getElementById('device_name').value,
+                heartbeat_interval: parseInt(document.getElementById('heartbeat_interval').value),
+                sensor_interval: parseInt(document.getElementById('sensor_interval').value)
+            };
+            
+            console.log('Отправляемые данные:', JSON.stringify(config));
+            
+            fetch('/api/config', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify(config)
+            })
+            .then(response => response.json())
+            .then(data => {
+                console.log('Ответ сервера:', data);
+                showStatus('Configuration saved! Restarting...', 'success');
+                setTimeout(() => {
+                    fetch('/api/restart', {method: 'POST'});
+                }, 2000);
+            })
+            .catch(error => {
+                showStatus('Error saving configuration: ' + error, 'error');
+            });
+        };
+        
+        function loadRulesPage() {
+            window.location.href = '/rules.html';
+        }
+        
+        function showStatus(message, type) {
+            const statusDiv = document.getElementById('status');
+            statusDiv.className = 'status ' + type;
+            statusDiv.innerHTML = message;
+            statusDiv.style.display = 'block';
+        }
+    </script>
+</body>
+</html>

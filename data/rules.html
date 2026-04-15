@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>ESP32 Bridge - Rules</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <style>
+        body { font-family: Arial; margin: 20px; background: #f0f0f0; }
+        .container { max-width: 800px; margin: auto; background: white; padding: 20px; border-radius: 8px; }
+        h2 { color: #333; border-bottom: 2px solid #4CAF50; padding-bottom: 10px; }
+        .rule-item { 
+            background: #f9f9f9; 
+            padding: 15px; 
+            margin: 10px 0; 
+            border-radius: 4px; 
+            border-left: 4px solid #4CAF50;
+        }
+        .rule-text { font-family: monospace; font-size: 14px; margin: 5px 0; }
+        .rule-actions { margin-top: 10px; }
+        button { 
+            background: #4CAF50; color: white; padding: 8px 16px; border: none; 
+            border-radius: 4px; cursor: pointer; margin-right: 5px;
+        }
+        button.delete { background: #dc3545; }
+        button:hover { opacity: 0.9; }
+        textarea { width: 100%; height: 100px; padding: 10px; margin: 10px 0; }
+        .info { 
+            background: #e7f3ff; padding: 10px; border-radius: 4px; 
+            border-left: 4px solid #2196F3; margin: 20px 0;
+        }
+        .info pre { font-family: monospace; background: white; padding: 10px; border-radius: 4px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h2>Rules Management</h2>
+        
+        <div class="info">
+            <h3>Rule Format:</h3>
+            <pre># Comment (optional)
+ON &lt;topic&gt;#&lt;condition&gt; DO &lt;actions&gt; ENDON
+
+Examples:
+# Turn on heater when temperature below 20
+ON tele/sensor/TEMPERATURE#&lt;20 DO PUBLISH cmnd/heater/POWER ON ENDON
+
+# Notify when door opens
+ON stat/door/STATE#OPEN DO PUBLISH_REMOTE alerts/door OPEN ENDON
+
+# Heartbeat every minute
+ON Time#Minute DO PUBLISH status/heartbeat alive ENDON</pre>
+        </div>
+        
+        <h3>Add New Rule</h3>
+        <textarea id="newRule" placeholder="Enter rule..."></textarea>
+        <button onclick="addRule()">Add Rule</button>
+        
+        <h3>Existing Rules</h3>
+        <div id="rulesList">
+            <p>Loading rules...</p>
+        </div>
+        
+        <button onclick="window.location.href='/config.html'" style="margin-top: 20px;">Back to Config</button>
+    </div>
+
+    <script>
+        // Загрузка правил
+        function loadRules() {
+            fetch('/api/rules')
+                .then(response => response.json())
+                .then(data => {
+                    const rulesList = document.getElementById('rulesList');
+                    if (data.rules && data.rules.length > 0) {
+                        let html = '';
+                        data.rules.forEach((rule, index) => {
+                            html += `
+                                <div class="rule-item" id="rule-${index}">
+                                    <div class="rule-text">${escapeHtml(rule)}</div>
+                                    <div class="rule-actions">
+                                        <button onclick="editRule(${index})">Edit</button>
+                                        <button class="delete" onclick="deleteRule(${index})">Delete</button>
+                                    </div>
+                                </div>
+                            `;
+                        });
+                        rulesList.innerHTML = html;
+                    } else {
+                        rulesList.innerHTML = '<p>No rules defined yet.</p>';
+                    }
+                });
+        }
+        
+        // Добавление правила
+        function addRule() {
+            const rule = document.getElementById('newRule').value.trim();
+            if (!rule) return;
+            
+            fetch('/api/rules/add', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({rule: rule})
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    document.getElementById('newRule').value = '';
+                    loadRules();
+                } else {
+                    alert('Error adding rule: ' + data.error);
+                }
+            });
+        }
+        
+        // Удаление правила
+        function deleteRule(index) {
+            if (!confirm('Delete this rule?')) return;
+            
+            fetch('/api/rules/del', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({index: index})
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    loadRules();
+                } else {
+                    alert('Error deleting rule');
+                }
+            });
+        }
+        
+        // Редактирование правила
+        function editRule(index) {
+            const ruleElement = document.getElementById(`rule-${index}`).querySelector('.rule-text');
+            const currentRule = ruleElement.textContent;
+            const newRule = prompt('Edit rule:', currentRule);
+            
+            if (newRule && newRule !== currentRule) {
+                // Удаляем старое, добавляем новое
+                deleteRule(index).then(() => {
+                    fetch('/api/rules/add', {
+                        method: 'POST',
+                        headers: {'Content-Type': 'application/json'},
+                        body: JSON.stringify({rule: newRule})
+                    }).then(() => loadRules());
+                });
+            }
+        }
+        
+        // Экранирование HTML
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+        
+        // Загрузка при открытии страницы
+        loadRules();
+    </script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "outgoing_enabled": false,
+  "incoming_enabled": false,
+  "outgoing_rules": [
+    "allow tele/#",
+    "allow stat/+/POWER",
+    "allow bridge/status",
+    "deny tele/+/debug",
+    "deny tele/+/ERROR"
+  ],
+  "incoming_rules": [
+    "allow commands/#",
+    "allow home/cmnd/#",
+    "allow house/cmnd/#",
+    "deny commands/debug",
+    "deny #"
+  ]
+}
